@@ -1,12 +1,10 @@
 import React, { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import {
   Plus,
   Check,
   Trash2,
   Star,
   TreePine,
-  Trophy,
   Calendar,
   X,
   Gift,
@@ -19,26 +17,32 @@ interface Task {
   createdAt: string;
 }
 
-interface DayRecord {
-  date: string;
-  completedCount: number;
-  treesPlanted: number;
-}
-
 const TASKS_PER_TREE = 5;
 const POINTS_PER_TASK = 10;
 
 export default function TaskBoard() {
   const [tasks, setTasks] = useState<Task[]>(() => {
-    const saved = localStorage.getItem("adhd-tasks");
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem("adhd-tasks");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
   const [newTask, setNewTask] = useState("");
   const [points, setPoints] = useState<number>(() => {
-    return parseInt(localStorage.getItem("adhd-points") || "0");
+    try {
+      return parseInt(localStorage.getItem("adhd-points") || "0");
+    } catch {
+      return 0;
+    }
   });
   const [trees, setTrees] = useState<number>(() => {
-    return parseInt(localStorage.getItem("adhd-trees") || "0");
+    try {
+      return parseInt(localStorage.getItem("adhd-trees") || "0");
+    } catch {
+      return 0;
+    }
   });
   const [showReward, setShowReward] = useState(false);
   const [todayCompleted, setTodayCompleted] = useState(0);
@@ -81,32 +85,33 @@ export default function TaskBoard() {
   };
 
   const toggleTask = (id: string) => {
-    setTasks(
-      tasks.map((t) => {
-        if (t.id === id && !t.completed) {
-          // Task being completed
-          const newPoints = points + POINTS_PER_TASK;
-          setPoints(newPoints);
+    setTasks((prevTasks) => {
+      const targetTask = prevTasks.find((t) => t.id === id);
+      if (!targetTask) return prevTasks;
 
-          // Check if we should plant a tree
-          const completedTodayCount =
-            tasks.filter(
-              (task) => task.completed && task.createdAt.startsWith(today)
-            ).length + 1;
+      if (!targetTask.completed) {
+        // Task being completed - award points
+        setPoints((p) => p + POINTS_PER_TASK);
 
-          if (completedTodayCount % TASKS_PER_TREE === 0) {
-            setTrees(trees + 1);
-            setShowReward(true);
-            setShowConfetti(true);
-            setTimeout(() => setShowConfetti(false), 2000);
-            setTimeout(() => setShowReward(false), 3000);
-          }
+        // Check if we should plant a tree
+        const completedTodayCount =
+          prevTasks.filter(
+            (task) => task.completed && task.createdAt.startsWith(today)
+          ).length + 1;
 
-          return { ...t, completed: true };
+        if (completedTodayCount % TASKS_PER_TREE === 0) {
+          setTrees((t) => t + 1);
+          setShowReward(true);
+          setShowConfetti(true);
+          setTimeout(() => setShowConfetti(false), 2000);
+          setTimeout(() => setShowReward(false), 3000);
         }
-        return t.id === id ? { ...t, completed: !t.completed } : t;
-      })
-    );
+      }
+
+      return prevTasks.map((t) =>
+        t.id === id ? { ...t, completed: !t.completed } : t
+      );
+    });
   };
 
   const deleteTask = (id: string) => {
@@ -157,21 +162,15 @@ export default function TaskBoard() {
           </span>
         </div>
         <div className="h-3 bg-[#E8F4FD] rounded-full overflow-hidden">
-          <motion.div
-            className="h-full bg-gradient-to-r from-[#4A90D9] to-[#7EC8E3] rounded-full"
-            initial={{ width: 0 }}
-            animate={{ width: `${progress}%` }}
-            transition={{ duration: 0.5, ease: "easeOut" }}
+          <div
+            className="h-full bg-gradient-to-r from-[#4A90D9] to-[#7EC8E3] rounded-full transition-all duration-500 ease-out"
+            style={{ width: `${progress}%` }}
           />
         </div>
         {tasks.length > 0 && progress === 100 && (
-          <motion.p
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="text-center text-sm text-[#6BCB77] font-medium mt-2"
-          >
+          <p className="text-center text-sm text-[#6BCB77] font-medium mt-2 animate-slide-up">
             🎉 太棒了！今日任务全部完成！
-          </motion.p>
+          </p>
         )}
       </div>
 
@@ -186,13 +185,12 @@ export default function TaskBoard() {
             placeholder="输入今天要做的任务..."
             className="flex-1 px-4 py-3 rounded-xl bg-[#F0F8FF] border border-[#D4EDFC] text-[#2C5F8A] placeholder-[#A0C4E0] focus:outline-none focus:ring-2 focus:ring-[#4A90D9]/30 text-sm"
           />
-          <motion.button
-            whileTap={{ scale: 0.9 }}
+          <button
             onClick={addTask}
-            className="w-12 h-12 flex items-center justify-center rounded-xl bg-[#4A90D9] text-white shadow-lg shadow-[#4A90D9]/30"
+            className="w-12 h-12 flex items-center justify-center rounded-xl bg-[#4A90D9] text-white shadow-lg shadow-[#4A90D9]/30 active:scale-95 transition-transform"
           >
             <Plus className="w-5 h-5" />
-          </motion.button>
+          </button>
         </div>
       </div>
 
@@ -211,15 +209,13 @@ export default function TaskBoard() {
           </div>
           <div className="flex flex-wrap gap-2">
             {Array.from({ length: Math.min(trees, 20) }).map((_, i) => (
-              <motion.span
+              <span
                 key={i}
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                transition={{ delay: i * 0.05 }}
-                className="text-2xl"
+                className="text-2xl animate-bounce-in"
+                style={{ animationDelay: `${i * 0.05}s` }}
               >
                 🌳
-              </motion.span>
+              </span>
             ))}
             {trees > 20 && (
               <span className="text-sm text-[#6B9DC8] self-center">
@@ -244,7 +240,7 @@ export default function TaskBoard() {
           {completedCount > 0 && (
             <button
               onClick={clearCompleted}
-              className="text-xs text-[#FF6B6B] hover:text-[#FF4444]"
+              className="text-xs text-[#FF6B6B] hover:text-[#FF4444] transition-colors"
             >
               清除已完成
             </button>
@@ -258,185 +254,139 @@ export default function TaskBoard() {
           </div>
         ) : (
           <div className="space-y-2">
-            <AnimatePresence>
-              {tasks.map((task) => (
-                <motion.div
-                  key={task.id}
-                  layout
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, x: -100 }}
-                  className={`flex items-center gap-3 p-3 rounded-xl transition-all ${
+            {tasks.map((task) => (
+              <div
+                key={task.id}
+                className={`flex items-center gap-3 p-3 rounded-xl transition-all duration-300 animate-slide-up ${
+                  task.completed
+                    ? "bg-[#F0F8FF]/50"
+                    : "bg-[#F0F8FF] hover:bg-[#E8F4FD]"
+                }`}
+              >
+                <button
+                  onClick={() => toggleTask(task.id)}
+                  className={`w-6 h-6 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all duration-200 active:scale-90 ${
                     task.completed
-                      ? "bg-[#F0F8FF]/50"
-                      : "bg-[#F0F8FF] hover:bg-[#E8F4FD]"
+                      ? "bg-[#6BCB77] border-[#6BCB77]"
+                      : "border-[#B0D4F1] hover:border-[#4A90D9]"
                   }`}
                 >
-                  <motion.button
-                    whileTap={{ scale: 0.8 }}
-                    onClick={() => toggleTask(task.id)}
-                    className={`w-6 h-6 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all ${
-                      task.completed
-                        ? "bg-[#6BCB77] border-[#6BCB77]"
-                        : "border-[#B0D4F1] hover:border-[#4A90D9]"
-                    }`}
-                  >
-                    {task.completed && <Check className="w-3 h-3 text-white" />}
-                  </motion.button>
-                  <span
-                    className={`flex-1 text-sm ${
-                      task.completed
-                        ? "line-through text-[#A0C4E0]"
-                        : "text-[#2C5F8A]"
-                    }`}
-                  >
-                    {task.text}
-                  </span>
-                  <button
-                    onClick={() => deleteTask(task.id)}
-                    className="text-[#FF6B6B]/50 hover:text-[#FF6B6B] transition-colors"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </motion.div>
-              ))}
-            </AnimatePresence>
+                  {task.completed && <Check className="w-3 h-3 text-white" />}
+                </button>
+                <span
+                  className={`flex-1 text-sm transition-all duration-300 ${
+                    task.completed
+                      ? "line-through text-[#A0C4E0]"
+                      : "text-[#2C5F8A]"
+                  }`}
+                >
+                  {task.text}
+                </span>
+                <button
+                  onClick={() => deleteTask(task.id)}
+                  className="text-[#FF6B6B]/50 hover:text-[#FF6B6B] transition-colors"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
           </div>
         )}
       </div>
 
       {/* Reward Modal */}
-      <AnimatePresence>
-        {showReward && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm"
-          >
-            <motion.div
-              initial={{ scale: 0.5, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.5, opacity: 0 }}
-              className="glass-card rounded-3xl p-8 mx-4 text-center"
-            >
-              <motion.div
-                animate={{ scale: [1, 1.2, 1] }}
-                transition={{ repeat: Infinity, duration: 2 }}
-                className="text-6xl mb-4"
-              >
-                🌳
-              </motion.div>
-              <h3 className="text-xl font-bold text-[#2C5F8A] mb-2">
-                种下了一棵树！
-              </h3>
-              <p className="text-sm text-[#6B9DC8]">
-                太厉害了！你已完成{TASKS_PER_TREE}个任务，
-                <br />
-                获得一棵新树苗 🎉
-              </p>
-              <div className="mt-4 text-2xl">
-                +{TASKS_PER_TREE * POINTS_PER_TASK} 积分
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {showReward && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm animate-fade-in">
+          <div className="glass-card rounded-3xl p-8 mx-4 text-center animate-bounce-in">
+            <div className="text-6xl mb-4 animate-float">🌳</div>
+            <h3 className="text-xl font-bold text-[#2C5F8A] mb-2">
+              种下了一棵树！
+            </h3>
+            <p className="text-sm text-[#6B9DC8]">
+              太厉害了！你已完成{TASKS_PER_TREE}个任务，
+              <br />
+              获得一棵新树苗 🎉
+            </p>
+            <div className="mt-4 text-2xl font-bold text-[#FFD93D]">
+              +{TASKS_PER_TREE * POINTS_PER_TASK} 积分
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Confetti Effect */}
-      <AnimatePresence>
-        {showConfetti && (
-          <div className="fixed inset-0 z-40 pointer-events-none overflow-hidden">
-            {Array.from({ length: 20 }).map((_, i) => (
-              <motion.div
-                key={i}
-                initial={{
-                  x: Math.random() * window.innerWidth,
-                  y: -20,
-                  rotate: 0,
-                }}
-                animate={{
-                  y: window.innerHeight + 20,
-                  rotate: Math.random() * 720 - 360,
-                }}
-                transition={{
-                  duration: 2 + Math.random() * 2,
-                  ease: "easeIn",
-                }}
-                className="absolute w-3 h-3 rounded-full"
-                style={{
-                  backgroundColor: ["#FFD93D", "#6BCB77", "#4A90D9", "#FF6B6B"][
-                    Math.floor(Math.random() * 4)
-                  ],
-                }}
-              />
-            ))}
-          </div>
-        )}
-      </AnimatePresence>
+      {showConfetti && (
+        <div className="fixed inset-0 z-40 pointer-events-none overflow-hidden">
+          {Array.from({ length: 20 }).map((_, i) => (
+            <div
+              key={i}
+              className="absolute w-3 h-3 rounded-full animate-confetti"
+              style={{
+                left: `${Math.random() * 100}%`,
+                backgroundColor: ["#FFD93D", "#6BCB77", "#4A90D9", "#FF6B6B"][
+                  i % 4
+                ],
+                animationDelay: `${Math.random() * 0.5}s`,
+                animationDuration: `${2 + Math.random() * 2}s`,
+              }}
+            />
+          ))}
+        </div>
+      )}
 
       {/* Shop Modal */}
-      <AnimatePresence>
-        {showShop && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 backdrop-blur-sm"
-            onClick={() => setShowShop(false)}
+      {showShop && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 backdrop-blur-sm animate-fade-in"
+          onClick={() => setShowShop(false)}
+        >
+          <div
+            className="glass-card rounded-t-3xl p-6 w-full max-w-lg animate-slide-up-from-bottom"
+            onClick={(e) => e.stopPropagation()}
           >
-            <motion.div
-              initial={{ y: "100%" }}
-              animate={{ y: 0 }}
-              exit={{ y: "100%" }}
-              transition={{ type: "spring", damping: 25 }}
-              onClick={(e) => e.stopPropagation()}
-              className="glass-card rounded-t-3xl p-6 w-full max-w-lg"
-            >
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-bold text-[#2C5F8A]">🎁 积分商城</h3>
-                <button onClick={() => setShowShop(false)}>
-                  <X className="w-5 h-5 text-[#6B9DC8]" />
-                </button>
-              </div>
-              <p className="text-sm text-[#6B9DC8] mb-4">
-                当前积分：{points} ⭐
-              </p>
-              <div className="space-y-3">
-                {[
-                  { name: "☕ 一杯咖啡", cost: 100, icon: "☕" },
-                  { name: "🍰 一份甜点", cost: 150, icon: "🍰" },
-                  { name: "🎮 游戏30分钟", cost: 200, icon: "🎮" },
-                  { name: "📺 追剧1小时", cost: 250, icon: "📺" },
-                  { name: "🛍️ 小礼物", cost: 500, icon: "🎁" },
-                ].map((item) => (
-                  <div
-                    key={item.name}
-                    className="flex items-center justify-between p-3 rounded-xl bg-[#F0F8FF]"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="text-2xl">{item.icon}</span>
-                      <span className="text-sm font-medium text-[#2C5F8A]">
-                        {item.name}
-                      </span>
-                    </div>
-                    <div
-                      className={`text-sm font-medium ${
-                        points >= item.cost ? "text-[#6BCB77]" : "text-[#A0C4E0]"
-                      }`}
-                    >
-                      {item.cost} ⭐
-                    </div>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-bold text-[#2C5F8A]">🎁 积分商城</h3>
+              <button onClick={() => setShowShop(false)}>
+                <X className="w-5 h-5 text-[#6B9DC8]" />
+              </button>
+            </div>
+            <p className="text-sm text-[#6B9DC8] mb-4">
+              当前积分：{points} ⭐
+            </p>
+            <div className="space-y-3">
+              {[
+                { name: "一杯咖啡", cost: 100, icon: "☕" },
+                { name: "一份甜点", cost: 150, icon: "🍰" },
+                { name: "游戏30分钟", cost: 200, icon: "🎮" },
+                { name: "追剧1小时", cost: 250, icon: "📺" },
+                { name: "小礼物", cost: 500, icon: "🎁" },
+              ].map((item) => (
+                <div
+                  key={item.name}
+                  className="flex items-center justify-between p-3 rounded-xl bg-[#F0F8FF]"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="text-2xl">{item.icon}</span>
+                    <span className="text-sm font-medium text-[#2C5F8A]">
+                      {item.name}
+                    </span>
                   </div>
-                ))}
-              </div>
-              <p className="text-xs text-[#A0C4E0] text-center mt-4">
-                * 积分奖励为自我激励工具，请自行兑现奖励哦～
-              </p>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+                  <div
+                    className={`text-sm font-medium ${
+                      points >= item.cost ? "text-[#6BCB77]" : "text-[#A0C4E0]"
+                    }`}
+                  >
+                    {item.cost} ⭐
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-[#A0C4E0] text-center mt-4">
+              * 积分奖励为自我激励工具，请自行兑现奖励哦～
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

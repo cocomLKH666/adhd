@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { CheckSquare, GitBranch, Sparkles } from "lucide-react";
 import TaskBoard from "./components/TaskBoard";
 import TaskSplitter from "./components/TaskSplitter";
@@ -50,29 +49,7 @@ export default function App() {
 
       {/* Content */}
       <main className="max-w-lg mx-auto px-4 pt-4">
-        <AnimatePresence mode="wait">
-          {activeTab === "board" ? (
-            <motion.div
-              key="board"
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 20 }}
-              transition={{ duration: 0.3 }}
-            >
-              <TaskBoard />
-            </motion.div>
-          ) : (
-            <motion.div
-              key="splitter"
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }}
-              transition={{ duration: 0.3 }}
-            >
-              <TaskSplitter />
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {activeTab === "board" ? <TaskBoard /> : <TaskSplitter />}
       </main>
     </div>
   );

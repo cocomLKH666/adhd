@@ -1,5 +1,4 @@
-import React, { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import React, { useState, useEffect } from "react";
 import {
   Scissors,
   Check,
@@ -7,7 +6,6 @@ import {
   Sparkles,
   ChevronRight,
   Copy,
-  ArrowRight,
 } from "lucide-react";
 
 interface SubTask {
@@ -191,7 +189,6 @@ function splitTask(task: string): string[] {
   // 匹配关键词
   for (const [keyword, steps] of Object.entries(splitRules)) {
     if (lowerTask.includes(keyword)) {
-      // 根据任务长度返回适当数量的步骤
       const maxSteps = Math.min(steps.length, Math.max(4, Math.ceil(task.length / 3)));
       return steps.slice(0, maxSteps);
     }
@@ -215,8 +212,12 @@ export default function TaskSplitter() {
   const [splitResult, setSplitResult] = useState<SplitResult | null>(null);
   const [isSplitting, setIsSplitting] = useState(false);
   const [history, setHistory] = useState<SplitResult[]>(() => {
-    const saved = localStorage.getItem("adhd-split-history");
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem("adhd-split-history");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
   const handleSplit = () => {
@@ -240,11 +241,11 @@ export default function TaskSplitter() {
       };
 
       setSplitResult(result);
-      setHistory([result, ...history].slice(0, 10));
-      localStorage.setItem(
-        "adhd-split-history",
-        JSON.stringify([result, ...history].slice(0, 10))
-      );
+      setHistory((prev) => {
+        const newHistory = [result, ...prev].slice(0, 10);
+        localStorage.setItem("adhd-split-history", JSON.stringify(newHistory));
+        return newHistory;
+      });
       setIsSplitting(false);
     }, 1500);
   };
@@ -266,19 +267,22 @@ export default function TaskSplitter() {
 
   const copyToBoard = () => {
     if (!splitResult) return;
-    // 将拆分结果保存到任务打卡板
-    const existingTasks = JSON.parse(localStorage.getItem("adhd-tasks") || "[]");
-    const newTasks = splitResult.subtasks.map((st) => ({
-      id: `${Date.now()}-${st.id}`,
-      text: `[${splitResult.originalTask}] ${st.text}`,
-      completed: false,
-      createdAt: new Date().toISOString(),
-    }));
-    localStorage.setItem(
-      "adhd-tasks",
-      JSON.stringify([...newTasks, ...existingTasks])
-    );
-    alert("✅ 已复制到任务打卡板！");
+    try {
+      const existingTasks = JSON.parse(localStorage.getItem("adhd-tasks") || "[]");
+      const newTasks = splitResult.subtasks.map((st) => ({
+        id: `${Date.now()}-${st.id}`,
+        text: `[${splitResult.originalTask}] ${st.text}`,
+        completed: false,
+        createdAt: new Date().toISOString(),
+      }));
+      localStorage.setItem(
+        "adhd-tasks",
+        JSON.stringify([...newTasks, ...existingTasks])
+      );
+      alert("✅ 已复制到任务打卡板！");
+    } catch {
+      alert("复制失败，请重试");
+    }
   };
 
   const completedSubtasks = splitResult?.subtasks.filter((s) => s.completed).length || 0;
@@ -289,11 +293,7 @@ export default function TaskSplitter() {
     <div className="space-y-4">
       {/* Input Section */}
       {!splitResult && (
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="glass-card rounded-2xl p-5"
-        >
+        <div className="glass-card rounded-2xl p-5 animate-slide-up">
           <div className="flex items-center gap-2 mb-3">
             <Scissors className="w-5 h-5 text-[#4A90D9]" />
             <h2 className="text-base font-bold text-[#2C5F8A]">输入你的大任务</h2>
@@ -307,20 +307,14 @@ export default function TaskSplitter() {
             placeholder="例如：写一篇5000字的论文&#10;例如：打扫整个房间&#10;例如：准备下周的考试"
             className="w-full h-28 px-4 py-3 rounded-xl bg-[#F0F8FF] border border-[#D4EDFC] text-[#2C5F8A] placeholder-[#A0C4E0] focus:outline-none focus:ring-2 focus:ring-[#4A90D9]/30 text-sm resize-none"
           />
-          <motion.button
-            whileTap={{ scale: 0.95 }}
+          <button
             onClick={handleSplit}
             disabled={!inputTask.trim() || isSplitting}
-            className="w-full mt-3 py-3 rounded-xl bg-gradient-to-r from-[#4A90D9] to-[#7EC8E3] text-white font-medium text-sm shadow-lg shadow-[#4A90D9]/20 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            className="w-full mt-3 py-3 rounded-xl bg-gradient-to-r from-[#4A90D9] to-[#7EC8E3] text-white font-medium text-sm shadow-lg shadow-[#4A90D9]/20 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
           >
             {isSplitting ? (
               <>
-                <motion.div
-                  animate={{ rotate: 360 }}
-                  transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
-                >
-                  <Sparkles className="w-4 h-4" />
-                </motion.div>
+                <Sparkles className="w-4 h-4 animate-spin" />
                 正在拆分中...
               </>
             ) : (
@@ -329,138 +323,119 @@ export default function TaskSplitter() {
                 开始拆分任务
               </>
             )}
-          </motion.button>
-        </motion.div>
+          </button>
+        </div>
       )}
 
       {/* Split Result */}
-      <AnimatePresence>
-        {splitResult && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            className="space-y-4"
-          >
-            {/* Original Task */}
-            <div className="glass-card rounded-2xl p-4">
-              <div className="flex items-center gap-2 mb-2">
-                <span className="text-xs px-2 py-0.5 rounded-full bg-[#4A90D9]/10 text-[#4A90D9] font-medium">
-                  原始任务
-                </span>
-              </div>
-              <p className="text-[#2C5F8A] font-medium">{splitResult.originalTask}</p>
-              <div className="flex items-center gap-4 mt-2 text-xs text-[#6B9DC8]">
-                <span>拆分为 {totalSubtasks} 个步骤</span>
-                <span>预计 {totalTime} 分钟</span>
-              </div>
+      {splitResult && (
+        <div className="space-y-4 animate-slide-up">
+          {/* Original Task */}
+          <div className="glass-card rounded-2xl p-4">
+            <div className="flex items-center gap-2 mb-2">
+              <span className="text-xs px-2 py-0.5 rounded-full bg-[#4A90D9]/10 text-[#4A90D9] font-medium">
+                原始任务
+              </span>
             </div>
+            <p className="text-[#2C5F8A] font-medium">{splitResult.originalTask}</p>
+            <div className="flex items-center gap-4 mt-2 text-xs text-[#6B9DC8]">
+              <span>拆分为 {totalSubtasks} 个步骤</span>
+              <span>预计 {totalTime} 分钟</span>
+            </div>
+          </div>
 
-            {/* Progress */}
-            <div className="glass-card rounded-2xl p-4">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-medium text-[#2C5F8A]">完成进度</span>
-                <span className="text-sm text-[#6B9DC8]">
-                  {completedSubtasks}/{totalSubtasks}
-                </span>
-              </div>
-              <div className="h-2.5 bg-[#E8F4FD] rounded-full overflow-hidden">
-                <motion.div
-                  className="h-full bg-gradient-to-r from-[#6BCB77] to-[#4A90D9] rounded-full"
-                  animate={{
-                    width: `${(completedSubtasks / totalSubtasks) * 100}%`,
-                  }}
-                  transition={{ duration: 0.3 }}
-                />
-              </div>
-              {completedSubtasks === totalSubtasks && (
-                <motion.p
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  className="text-center text-sm text-[#6BCB77] font-medium mt-2"
+          {/* Progress */}
+          <div className="glass-card rounded-2xl p-4">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-sm font-medium text-[#2C5F8A]">完成进度</span>
+              <span className="text-sm text-[#6B9DC8]">
+                {completedSubtasks}/{totalSubtasks}
+              </span>
+            </div>
+            <div className="h-2.5 bg-[#E8F4FD] rounded-full overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-[#6BCB77] to-[#4A90D9] rounded-full transition-all duration-300"
+                style={{ width: `${(completedSubtasks / totalSubtasks) * 100}%` }}
+              />
+            </div>
+            {completedSubtasks === totalSubtasks && (
+              <p className="text-center text-sm text-[#6BCB77] font-medium mt-2 animate-slide-up">
+                🎉 所有步骤已完成！你太棒了！
+              </p>
+            )}
+          </div>
+
+          {/* Subtasks List */}
+          <div className="glass-card rounded-2xl p-4">
+            <h3 className="text-sm font-medium text-[#2C5F8A] mb-3">
+              📋 拆分步骤
+            </h3>
+            <div className="space-y-2">
+              {splitResult.subtasks.map((subtask, index) => (
+                <div
+                  key={subtask.id}
+                  className={`flex items-center gap-3 p-3 rounded-xl transition-all duration-300 animate-slide-up ${
+                    subtask.completed
+                      ? "bg-[#F0F8FF]/50"
+                      : "bg-[#F0F8FF] hover:bg-[#E8F4FD]"
+                  }`}
+                  style={{ animationDelay: `${index * 0.05}s` }}
                 >
-                  🎉 所有步骤已完成！你太棒了！
-                </motion.p>
-              )}
-            </div>
-
-            {/* Subtasks List */}
-            <div className="glass-card rounded-2xl p-4">
-              <h3 className="text-sm font-medium text-[#2C5F8A] mb-3">
-                📋 拆分步骤
-              </h3>
-              <div className="space-y-2">
-                {splitResult.subtasks.map((subtask, index) => (
-                  <motion.div
-                    key={subtask.id}
-                    initial={{ opacity: 0, x: -20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: index * 0.05 }}
-                    className={`flex items-center gap-3 p-3 rounded-xl transition-all ${
+                  <div className="w-6 h-6 rounded-full bg-[#4A90D9]/10 flex items-center justify-center text-xs font-bold text-[#4A90D9] flex-shrink-0">
+                    {index + 1}
+                  </div>
+                  <button
+                    onClick={() => toggleSubtask(subtask.id)}
+                    className={`w-6 h-6 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all duration-200 active:scale-90 ${
                       subtask.completed
-                        ? "bg-[#F0F8FF]/50"
-                        : "bg-[#F0F8FF] hover:bg-[#E8F4FD]"
+                        ? "bg-[#6BCB77] border-[#6BCB77]"
+                        : "border-[#B0D4F1] hover:border-[#4A90D9]"
                     }`}
                   >
-                    <div className="w-6 h-6 rounded-full bg-[#4A90D9]/10 flex items-center justify-center text-xs font-bold text-[#4A90D9] flex-shrink-0">
-                      {index + 1}
-                    </div>
-                    <motion.button
-                      whileTap={{ scale: 0.8 }}
-                      onClick={() => toggleSubtask(subtask.id)}
-                      className={`w-6 h-6 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all ${
+                    {subtask.completed && <Check className="w-3 h-3 text-white" />}
+                  </button>
+                  <div className="flex-1">
+                    <span
+                      className={`text-sm transition-all duration-300 ${
                         subtask.completed
-                          ? "bg-[#6BCB77] border-[#6BCB77]"
-                          : "border-[#B0D4F1] hover:border-[#4A90D9]"
+                          ? "line-through text-[#A0C4E0]"
+                          : "text-[#2C5F8A]"
                       }`}
                     >
-                      {subtask.completed && <Check className="w-3 h-3 text-white" />}
-                    </motion.button>
-                    <div className="flex-1">
-                      <span
-                        className={`text-sm ${
-                          subtask.completed
-                            ? "line-through text-[#A0C4E0]"
-                            : "text-[#2C5F8A]"
-                        }`}
-                      >
-                        {subtask.text}
-                      </span>
-                      <span className="text-xs text-[#A0C4E0] ml-2">
-                        ~{subtask.estimatedMinutes}分钟
-                      </span>
-                    </div>
-                  </motion.div>
-                ))}
-              </div>
+                      {subtask.text}
+                    </span>
+                    <span className="text-xs text-[#A0C4E0] ml-2">
+                      ~{subtask.estimatedMinutes}分钟
+                    </span>
+                  </div>
+                </div>
+              ))}
             </div>
+          </div>
 
-            {/* Action Buttons */}
-            <div className="flex gap-3">
-              <motion.button
-                whileTap={{ scale: 0.95 }}
-                onClick={copyToBoard}
-                className="flex-1 py-3 rounded-xl bg-[#6BCB77] text-white font-medium text-sm shadow-lg shadow-[#6BCB77]/20 flex items-center justify-center gap-2"
-              >
-                <Copy className="w-4 h-4" />
-                复制到打卡板
-              </motion.button>
-              <motion.button
-                whileTap={{ scale: 0.95 }}
-                onClick={resetSplit}
-                className="flex-1 py-3 rounded-xl bg-white/80 text-[#4A90D9] font-medium text-sm border border-[#D4EDFC] flex items-center justify-center gap-2"
-              >
-                <RotateCcw className="w-4 h-4" />
-                拆分新任务
-              </motion.button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          {/* Action Buttons */}
+          <div className="flex gap-3">
+            <button
+              onClick={copyToBoard}
+              className="flex-1 py-3 rounded-xl bg-[#6BCB77] text-white font-medium text-sm shadow-lg shadow-[#6BCB77]/20 flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
+            >
+              <Copy className="w-4 h-4" />
+              复制到打卡板
+            </button>
+            <button
+              onClick={resetSplit}
+              className="flex-1 py-3 rounded-xl bg-white/80 text-[#4A90D9] font-medium text-sm border border-[#D4EDFC] flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
+            >
+              <RotateCcw className="w-4 h-4" />
+              拆分新任务
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Tips */}
       {!splitResult && (
-        <div className="glass-card rounded-2xl p-4">
+        <div className="glass-card rounded-2xl p-4 animate-slide-up" style={{ animationDelay: "0.1s" }}>
           <h3 className="text-sm font-medium text-[#2C5F8A] mb-3">💡 ADHD友好小贴士</h3>
           <div className="space-y-2">
             {[
@@ -470,15 +445,13 @@ export default function TaskSplitter() {
               "✅ 完成每个小步骤后给自己一个小奖励",
               "📱 减少干扰：手机静音，关闭通知",
             ].map((tip, i) => (
-              <motion.div
+              <div
                 key={i}
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: i * 0.1 }}
-                className="text-xs text-[#6B9DC8] py-1"
+                className="text-xs text-[#6B9DC8] py-1 animate-slide-up"
+                style={{ animationDelay: `${i * 0.1}s` }}
               >
                 {tip}
-              </motion.div>
+              </div>
             ))}
           </div>
         </div>
@@ -486,15 +459,12 @@ export default function TaskSplitter() {
 
       {/* History */}
       {history.length > 0 && !splitResult && (
-        <div className="glass-card rounded-2xl p-4">
+        <div className="glass-card rounded-2xl p-4 animate-slide-up" style={{ animationDelay: "0.2s" }}>
           <h3 className="text-sm font-medium text-[#2C5F8A] mb-3">📜 拆分历史</h3>
           <div className="space-y-2">
             {history.slice(0, 5).map((item, i) => (
-              <motion.div
+              <div
                 key={i}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: i * 0.05 }}
                 className="flex items-center gap-2 p-2 rounded-lg bg-[#F0F8FF] cursor-pointer hover:bg-[#E8F4FD] transition-colors"
                 onClick={() => {
                   setSplitResult(item);
@@ -508,7 +478,7 @@ export default function TaskSplitter() {
                 <span className="text-xs text-[#A0C4E0]">
                   {item.subtasks.length}步
                 </span>
-              </motion.div>
+              </div>
             ))}
           </div>
         </div>
